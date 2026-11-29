@@ -8,7 +8,7 @@ import java.io.*;
 import java.awt.*;
 import javax.sound.sampled.LineUnavailableException;
 import javax.sound.sampled.UnsupportedAudioFileException;
-import java.text.ParseException; 
+import java.text.ParseException;
 
 /**
  *
@@ -17,14 +17,14 @@ import java.text.ParseException;
 public class GUI extends JFrame {
 
     private static final Logger logger = Logger.getLogger(GUI.class.getName());
-    private final Timer progressTimer; // Timer Declaration for use in time management regarding seekBar and labelDuration
-    private Player player; // Player Declaration for use in button controls
+    private final Timer progressTimer; // Syncs seek bar and current time label every 100 ms
+    private Player player; // null when no audio is loaded or after stop
     private Library library = new Library();
-    private DefaultListModel<File> customModel = new DefaultListModel<>(); // JList 
+    private DefaultListModel<File> customModel = new DefaultListModel<>(); // Backing model for playlistCustom
     private Visualizer visual;
     private Color barColor; // colour picked in the Type tab; null = default green-to-red
     private int bandCount = 30; // number of bars/bands in the visualizer
-    private FFT fftData;
+    private FFT fftData; // Frequency data for the loaded file; null if none
 
     /* === GUI Constructor Start === */
     public GUI() {
@@ -35,15 +35,15 @@ public class GUI extends JFrame {
             if (!e.getValueIsAdjusting()) {
                 String fileName = playlistDefault.getSelectedValue();
                 if (fileName != null) {
-                    playlistCustom.clearSelection();
+                    playlistCustom.clearSelection(); // Ensures a playlist holds one selection at time.
                     library.select(fileName);
                 }
             }
         });
-        playlistDefault.setCellRenderer(new DefaultListCellRenderer());
 
-        /* === Custom Playlist Handler === */
+        /* === Custom Playlist Setup === */
         playlistCustom.setModel(customModel);
+        // Renders the audio file's name in the Custom Playlist
         playlistCustom.setCellRenderer(new DefaultListCellRenderer() {
             @Override
             public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean sel, boolean focus) {
@@ -54,6 +54,7 @@ public class GUI extends JFrame {
                 return this;
             }
         });
+        /* === Custom Playlist Handler === */
         playlistCustom.addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 File f = playlistCustom.getSelectedValue();
@@ -63,17 +64,19 @@ public class GUI extends JFrame {
                 }
             }
         });
-
+        // Allows for the visualizer to fill the display pane
         blueBackgroundPane.setLayout(new BorderLayout());
 
-        // Timer that checks the player every 100ms and updates the slider while it's not actively being dragged.
+        /* === Progress Timer Setup === */
+        // Allows for the syncing of the seekbar and time labels every 100 ms
+        //  except when the user drags the seekbar.
         progressTimer = new Timer(100, e -> {
             if (player != null && !seekBar.getValueIsAdjusting()) {
-                updateTimeDisplay(); // newly added function to sync seek when paused.
+                updateTimeDisplay();
             }
         });
 
-        /*=== Seek-On-Click Handler ===*/
+        /*=== Seek-On-Click Handler/Setup ===*/
         seekBar.addMouseListener(
                 new java.awt.event.MouseAdapter() {
             @Override
@@ -82,16 +85,17 @@ public class GUI extends JFrame {
                 if (player == null) {
                     return;
                 }
-                // Map the click's x-position to a slider value so the seek bar jumps to where the user clicked.
+                // Allows for the suer's clicks on the seek bar are converted to
+                // x-position of the slider value so playback jumps to that point.
                 double fraction = e.getX() / (double) seekBar.getWidth();
                 int value = Math.min(seekBar.getMaximum(), Math.max(0, (int) (fraction * seekBar.getMaximum())));
                 player.seekTo(value);
-                updateTimeDisplay(); // Refreshes the time labels allowing the updates to occur even while paused. 
+                updateTimeDisplay(); // Refresh immediately, so the seek bar and time label update even while paused.
             }
         });
 
         /*=== Visual Style Selection Handler ===*/
-        // Switches to the clicked visual style & starts playback.
+        // Switches to the clicked visual style
         visualStyleList.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
             public void mouseClicked(java.awt.event.MouseEvent e) {
@@ -99,28 +103,20 @@ public class GUI extends JFrame {
                 if (index < 0) {
                     return;
                 }
-                
-                if (player != null) {
-                    String state = player.getPlayerState();
-                    
-                    if (state.equals("playing")) {
-                        showVisualizer(index);
-                        playButtonActionPerformed(null);
-                        return;
-                    }
-                }
-                
                 showVisualizer(index);
+                // If audio is playing, start the new visualizer.
+                if (player != null && player.getPlayerState().equals("playing")) {
+                    playButtonActionPerformed(null);
+                }
             }
         });
-        
+
         /*=== Compact Color Picker ===*/
         // @author Carson
         // The standard chooser tabs (swatches, HSV, RGB...) are much wider than this side
         // panel, so half of them was cut off and could not be reached. Swap them for one
         // compact panel that fits: a colour palette, "Custom..." (the full colour dialog)
         // and "Reset to Default". See CompactColorPanel.java.
-
         jColorChooser1.setChooserPanels(new javax.swing.colorchooser.AbstractColorChooserPanel[]{
             new CompactColorPanel(this::applyBarColor, this::resetBarColor)
         });
@@ -130,11 +126,9 @@ public class GUI extends JFrame {
             ((JComponent) jColorChooser1.getPreviewPanel().getParent()).setBorder(BorderFactory.createEmptyBorder());
         }
         /*=== Bar Count Adjuster Setup ===*/
-        // Single steps are doubled for Mirrored and Radial (they split bars into two halves).
         barAdjuster.setModel(new SpinnerNumberModel(30, 4, 100, 1));
-        // Out-of-range typed values used to leave the spinner arrows stuck.
-        // Now invalid text is still accepted, but the next arrow click resets the field 
-        // to the last valid bandCount.
+        // If an arrow is cliekd while the typed value is invlaid, clicking it
+        // again restores the last valid bar count.
         barAdjuster.setEditor(new JSpinner.NumberEditor(barAdjuster) {
             @Override
             public void commitEdit() throws ParseException {
@@ -147,13 +141,14 @@ public class GUI extends JFrame {
                 }
             }
         });
-        // Updates the visualizer when barAdjuster is clicked by rebuilding it and resuming if it was running.
+        /*=== Bar Count Adjuster Handler ===*/
+        // When bar/band count changes, update the FFT and rebuild the visualizer.
         barAdjuster.addChangeListener(e -> {
             bandCount = (Integer) barAdjuster.getValue();
             if (fftData != null) {
                 fftData.updateBands(bandCount);
             }
-
+            // Rebuild any existing visualizer; resume it if it was running.
             if (visual != null) {
                 boolean wasRunning = visual.isRunning();
                 showVisualizer(visualStyleList.getSelectedIndex());
@@ -568,6 +563,7 @@ public class GUI extends JFrame {
     private void refreshLibraryList() {
         customModel.clear();
         for (AudioFile a : library.getAudioFiles()) {
+            // Excludes default files from populating the custom playlist.
             if (!a.getName().startsWith("default_")) {
                 customModel.addElement(a.getFile());
             }
@@ -593,7 +589,9 @@ public class GUI extends JFrame {
         return created;
     }
 
-    // Visualizer Creation Helper
+    /* === Visualizer Display Helper === */
+    // Stops and removes the current visualizer, then displays a new one
+    // of the selected style.
     private void showVisualizer(int index) {
         if (visual != null) {
             visual.stop();
@@ -605,7 +603,8 @@ public class GUI extends JFrame {
         blueBackgroundPane.repaint();
     }
 
-    /* === Audio Loading === */
+    /* === Audio Loading Helper === */
+    // Creates the player & FFT for the file, then resets the seek bar range & time labels. 
     private void loadAudioFile(File selectedFile) {
         AudioFile audioFile = new AudioFile(selectedFile.toPath());
         try {
@@ -624,48 +623,54 @@ public class GUI extends JFrame {
         }
     }
 
-    /* Seek Bar Helper
-    ** Syncs the seekbar if modified while paused.
-    ** Used in skip player buttons and seek-on-click */
+    /* === Seek Bar Helper === */
+    // Syncs the seekbar & current time label to the playback position.
     private void updateTimeDisplay() {
         int millis = (int) (player.getCurrentFrame() * 1000L / player.getAudioFile().getSampleRate());
         seekBar.setValue(millis);
         labelCurrentDuration.setText(String.format("%02d:%02d", millis / 60000, (millis / 1000) % 60));
-        
+        // Stops player at end of file.
         if ((player.getTotalTime() - player.getCurrentTime()) < 0.01) {
             stopPlayer();
         }
     }
-// === Media Control Handlers ===
+// #################################    
+/* ### Media Control Handlers ### */
+// #################################
+
+    /* === Stop Player Helper === */
+    // Stops playback, releasing the player and FFT 
     private void stopPlayer() {
         if (player != null) {
             try {
                 player.stop();
-                // Resets visual so a new one can load next time play is ckcked.
+                // Removes visualer so a new one can load next time play is clicked.
                 if (visual != null) {
                     visual.stop();
                 }
                 player = null;
                 fftData = null;
                 showVisualizer(visualStyleList.getSelectedIndex());
-                
                 blueBackgroundPane.remove(visual);
                 blueBackgroundPane.revalidate();
                 blueBackgroundPane.repaint();
-                
+
+                // Resets the seekbar and time labels
                 progressTimer.stop();
                 seekBar.setValue(0);
                 labelCurrentDuration.setText("--:--");
                 labelMaxDuration.setText("--:--");
-                
+
             } catch (UnsupportedAudioFileException | LineUnavailableException | IOException ex) {
                 logger.log(Level.SEVERE, null, ex);
             }
         }
     }
-    
+
+    /* === Play Button Handler === */
     private void playButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_playButtonActionPerformed
         AudioFile current = library.getSelected();
+        // Loads the slected file is no player eixst.
         if (player == null && current != null) {
             File f = current.getFile();
             if (!f.exists()) {
@@ -675,22 +680,23 @@ public class GUI extends JFrame {
             loadAudioFile(f);
             showVisualizer(visualStyleList.getSelectedIndex());
         }
+        // Start playback, the visualizer, and the progress timer.
         if (player != null) {
             try {
                 player.play();
-
                 if (visual == null || visual.getParent() != blueBackgroundPane) {
                     showVisualizer(visualStyleList.getSelectedIndex());
                 }
                 visual.start();
-
                 progressTimer.start();
+
             } catch (UnsupportedAudioFileException | LineUnavailableException | IOException ex) {
                 logger.log(Level.SEVERE, null, ex);
             }
         }
     }//GEN-LAST:event_playButtonActionPerformed
-
+    /* === Pause Button Handler === */
+    // Pauses playback and stops the visualizer and progress timer.
     private void pauseButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_pauseButtonActionPerformed
         if (player != null && visual != null) {
             try {
@@ -702,11 +708,12 @@ public class GUI extends JFrame {
             }
         }
     }//GEN-LAST:event_pauseButtonActionPerformed
-
+    /* === Stop Button Handler */
     private void stopButtonActionActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_stopButtonActionActionPerformed
         stopPlayer();
     }//GEN-LAST:event_stopButtonActionActionPerformed
-
+    /* === Skip Back Button Handler */
+    // Skips backward and refreshes the seek bar and time label.
     private void skipBackButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_skipBackButtonActionPerformed
         if (player != null) {
             try {
@@ -717,7 +724,7 @@ public class GUI extends JFrame {
             }
         }
     }//GEN-LAST:event_skipBackButtonActionPerformed
-
+    /* === Skip Forward Button Handler */
     private void skipForwardButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_skipForwardButtonActionPerformed
         if (player != null) {
             try {
@@ -728,37 +735,44 @@ public class GUI extends JFrame {
             }
         }
     }//GEN-LAST:event_skipForwardButtonActionPerformed
-
+    /* === Delete File Button Handler */
+    // Deletes the selected file from the Custom Library.
     private void deleteFileButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_deleteFileButtonActionPerformed
         File target = playlistCustom.getSelectedValue();
+        // Prevents the user from deleting any imported default audio files.
         if (target == null || target.getName().startsWith("default_")) {
             return;
         }
+        // Asks for confirmation to prevent accidental deletion.
         int confirm = JOptionPane.showConfirmDialog(this,
-            "Permanently delete \"" + target.getName() + "\" from the Library folder?",
-            "Delete File",
-            JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+                "Permanently delete \"" + target.getName() + "\" from the Library folder?",
+                "Delete File",
+                JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
         if (confirm != JOptionPane.YES_OPTION) {
             return;
         }
-        stopButtonActionActionPerformed(null); // releases the file before deleting
+        // Stops playback to release the file before deletion.
+        stopButtonActionActionPerformed(null);
         for (AudioFile a : new java.util.ArrayList<>(library.getAudioFiles())) {
             if (a.getName().equals(target.getName())) {
                 library.delete(a);
                 break;
             }
         }
+        // Removes the file name from the Custom Libary and clears its selection.
         customModel.removeElement(target);
         playlistCustom.clearSelection();
     }//GEN-LAST:event_deleteFileButtonActionPerformed
-
+    /* === Import File Button Handler */
+    // Allows the user to populate custom library with .wav files
     private void importFileButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_importFileButtonActionPerformed
         JFileChooser chooser = new JFileChooser(System.getProperty("user.home"));
         chooser.setDialogTitle("Choose a .wav file");
+        // Limit the file chooser to .wav files.
         chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("WAV audio (*.wav)", "wav"));
         chooser.setAcceptAllFileFilterUsed(false);
         int result = chooser.showOpenDialog(this);
-
+        // Continues only if the user chose a file.
         if (result == JFileChooser.APPROVE_OPTION) {
             File picked = chooser.getSelectedFile();
             library.importWav(picked.getAbsolutePath()); // copies the file into the Library folder
@@ -766,7 +780,7 @@ public class GUI extends JFrame {
             if (!selected.exists()) {
                 return; // import failed
             }
-            //             File selected = chooser.getSelectedFile();
+            // Add the file to the list only if it's not already there as well as preventing duplicates.
             if (!customModel.contains(selected)) {
                 customModel.addElement(selected);
             }
@@ -781,6 +795,7 @@ public class GUI extends JFrame {
                     // handle or log exception
                 }
             }
+            // Stop the timer & removes the current visualizer
             progressTimer.stop();
             if (visual != null) {
                 visual.stop();
@@ -789,6 +804,7 @@ public class GUI extends JFrame {
                 blueBackgroundPane.revalidate();
                 blueBackgroundPane.repaint();
             }
+            // Loads the file without playing it.
             loadAudioFile(selected);
         }
     }//GEN-LAST:event_importFileButtonActionPerformed

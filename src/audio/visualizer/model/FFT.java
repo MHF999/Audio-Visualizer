@@ -1,16 +1,24 @@
 package audio.visualizer.model;
 
 import audio.visualizer.graphics.Visualizer;
-import audio.visualizer.model.AudioFile;
-import java.io.BufferedWriter;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-
 import javax.sound.sampled.UnsupportedAudioFileException;
-
 import org.apache.commons.math4.transform.FastFourierTransform;
 import org.apache.commons.numbers.complex.Complex;
+
+/**
+ Analyzes audio samples and provides frequency-band magnitudes for Visualizer.
+ 
+ This class receives audio data from Player, repeatedly transforms successive portions
+ of the audio signal into the frequency domain, and groups the resulting
+ magnitudes into logarithmically spaced frequency bands.
+
+ The class implements Visualizer.FrequencyDataSource so that visualizers
+ can retrieve updated frequency data through the nextFrame() method.
+
+ Each FFT operation uses a fixed-size sample chunk. Frequency-band magnitudes
+ returned to the visualizer are scaled to values between 0.0 and 1.0.
+*/
 
 /**
  *
@@ -19,22 +27,63 @@ import org.apache.commons.numbers.complex.Complex;
 public class FFT implements Visualizer.FrequencyDataSource
 {
     
+    /** Supplies the audio file and current playback position for frequency analysis. */
     private final Player player;
-    private final double[] allSamples;
-    private double[] samples; // A particular chunk of samples for FFT to analyze
-    private final int sampleRate; // Samples per second (ex 48000 hz)
-    private Complex[] transformedData; // Output from the FFT! data type Complex = complex numbers,
-                                       // provided by Apache Commons Numbers.
 
-    private final int chunkSize = 2048;
+    /** Stores all mono audio samples retrieved from the audio file. */
+    private final double[] allSamples;
+
+    /** Stores the current chunk of audio samples being analyzed. */
+    private double[] samples;
+
+    /** Stores the audio sample rate in samples per second. */
+    private final int sampleRate;
+
+    /** Stores the complex frequency components produced by the FFT transformation. */
+    private Complex[] transformedData;
+
+    /** Defines the number of audio samples analyzed during each FFT operation. */
+    private static final int CHUNK_SIZE = 8192;
+
+    /** Defines the minimum frequency included in the displayed frequency bands, in hertz. */
+    private static final double MIN_FREQUENCY = 30.0;
+
+    /** Defines the multiplier applied to frequency magnitudes before logarithmic scaling. */
+    private static final double GAIN = 5.0;
+
+    /** Defines the multiplier controlling logarithmic magnitude scaling. */
+    private static final double MAGNITUDE_SCALE = 20.0;
+
+    /** Stores the number of frequency bands produced for the visualizer. */
     private int bandCount = 30;
     
-    // Constructor to initialize player for the FFT object:
-    public FFT(Player player, int actualBandCount) throws UnsupportedAudioFileException, IOException {
-        bandCount = actualBandCount;
-        
-        if (player == null) {
+    /**
+    * Constructor; initializes frequency analysis using a specified audio player.
+    * Establishes the audio source and frequency-band configuration used
+    * to produce visualization data.
+    * 
+    * The player must not be null, must contain a valid audio file, and
+    * the audio file must contain samples. The requested band count must
+    * be positive.
+    * 
+    * Stores the audio samples, sample rate, player, and requested band
+    * count for subsequent frequency analysis.
+    *
+    * @param player the player supplying the audio file and playback position.
+    * @param actualBandCount the positive number of frequency bands to produce.
+    * @throws IllegalArgumentException if the player or its audio file is null,
+    *         the audio file contains no samples, or the band count is not positive.
+    * @throws UnsupportedAudioFileException if the audio file format is unsupported.
+    * @throws IOException if an error occurs while retrieving audio sample data.
+    */
+    public FFT(Player player, int actualBandCount) throws UnsupportedAudioFileException, IOException {        
+       if (player == null) {
             throw new IllegalArgumentException("Null Player.");
+        }
+
+        if (actualBandCount <= 0) {
+            throw new IllegalArgumentException(
+                    "Band count must be positive.");
         }
 
         this.player = player;
@@ -47,56 +96,98 @@ public class FFT implements Visualizer.FrequencyDataSource
 
         this.allSamples = audioFile.getMonoDataCopy();
         this.sampleRate = audioFile.getSampleRate();
+        this.bandCount = actualBandCount;
 
         if (allSamples.length == 0) {
-            throw new IllegalArgumentException("Audio file contains no samples.");
+            throw new IllegalArgumentException(
+                    "Audio file contains no samples.");
         }
     }
-        
-    // Request small pieces of the audio file at a time for runFFT to transform.
+
+    /**
+    * Loads the audio samples beginning at the player's current playback position.
+    * Selects a portion of the audio signal for the next frequency analysis.
+    *
+    * The player's current playback position must not be negative.
+    * 
+    * Stores a new chunk of audio samples. If fewer than CHUNK_SIZE samples
+    * remain, the unused portion is filled with zeros. If playback has ended,
+    * the entire chunk is zero-filled. Previously calculated FFT results
+    * are invalidated.
+    *
+    * @throws IllegalStateException if the playback position is negative.
+    */
     public void loadData() {
-    long currentFrame = player.getCurrentFrame();
+        long currentFrame = player.getCurrentFrame();
 
-    samples = new double[chunkSize];
+        if (currentFrame < 0) {
+            throw new IllegalStateException(
+                    "Player position cannot be negative.");
+        }
 
-    // new: return null data when playback is finished (was throwing error before) 
-    if (currentFrame >= allSamples.length) {
+        samples = new double[CHUNK_SIZE];
+
+        if (currentFrame >= allSamples.length) {
+            transformedData = null;
+            return;
+        }
+
+        int firstSample = Math.toIntExact(currentFrame);
+
+        int available = Math.min(
+                CHUNK_SIZE, allSamples.length - firstSample);
+
+        System.arraycopy(
+                allSamples, firstSample, samples, 0, available);
+
         transformedData = null;
-        return;
     }
 
-    if (currentFrame < 0) {
-        throw new IllegalStateException("Player position cannot be negative.");
-    }
-
-    int firstSample = Math.toIntExact(currentFrame);
-
-    int available = Math.min(chunkSize, allSamples.length - firstSample);
-
-    System.arraycopy(allSamples, firstSample, samples, 0, available);
-
-    transformedData = null;
-}
-    
-    // Run the FFT:
+    /**
+    * Transforms the loaded audio samples into frequency-domain data.
+    * Calculates the frequency components present in the current audio chunk.
+    * 
+    * Audio samples must have been loaded using loadData().
+    * 
+    * Stores the complex-valued frequency components produced by the FFT,
+    * replacing any previously calculated transformation.
+    *
+    * @throws IllegalStateException if no audio samples have been loaded
+    */
     public void runFFT() {
 
         if (samples == null) {
-           throw new IllegalStateException(
+            throw new IllegalStateException(
                     "Call loadData() before runFFT().");
         }
 
-        FastFourierTransform transform = new FastFourierTransform(FastFourierTransform.Norm.STD);
+        FastFourierTransform transform =
+                new FastFourierTransform(FastFourierTransform.Norm.STD);
 
         transformedData = transform.apply(samples);
     }
     
-    // Retrieve the complex array produced by the FFT and convert to format that the visualizer expects:
+    /**
+     * Calculates the magnitudes of the positive-frequency components.
+     * Converts the complex frequency-domain results into magnitudes
+     * that describe the strength of individual frequency components.
+     *
+     * Audio samples must have been loaded and transformed using loadData()
+     * and runFFT().
+     *
+     * Returns a new array containing normalized magnitudes from the DC
+     * component through the Nyquist frequency. Non-DC, non-Nyquist
+     * components are doubled to account for the omitted negative-frequency
+     * components. The stored FFT results are not modified.
+     *
+     * @return an array of normalized frequency magnitudes
+     * @throws IllegalStateException if samples have not been loaded and transformed
+     */
     public double[] getFreq() {
 
         if (transformedData == null || samples == null) {
             throw new IllegalStateException(
-                    "Call loadData() and runFFT() before getFreq()!!");
+                    "Call loadData() and runFFT() before getFreq().");
         }
 
         int n = samples.length;
@@ -106,7 +197,6 @@ public class FFT implements Visualizer.FrequencyDataSource
 
         for (int i = 0; i < binCount; i++) {
 
-            // DC and Nyquist bins are not doubled; other positive-frequency bins are doubled to account for the omitted negative-frequency half
             boolean isDc = i == 0;
             boolean isNyquist = i == n / 2;
 
@@ -117,14 +207,26 @@ public class FFT implements Visualizer.FrequencyDataSource
             } else {
                 scale = 2.0;
             }
-            
+
             magnitudes[i] =
                     transformedData[i].abs() * scale / n;
         }
 
         return magnitudes;
     }
-    
+
+    /**
+     * Calculates the highest frequency represented in the audio spectrum.
+     * Determines the Nyquist frequency, which defines the upper frequency
+     * boundary of the sampled audio signal.
+     * 
+     * The audio sample rate must be positive.
+     * 
+     * Returns one-half of the audio sample rate, expressed in hertz.
+     *
+     * @return the Nyquist frequency in hertz
+     * @throws IllegalStateException if the sample rate is not positive
+     */
     public double getNyquistFrequency() {
 
         if (sampleRate <= 0) {
@@ -135,88 +237,127 @@ public class FFT implements Visualizer.FrequencyDataSource
         return sampleRate / 2.0;
     }
 
-    // Groups the spectrum into frequency bands. Each returned value is in the range 0.0 to 1.0.
+    /**
+    * Groups frequency magnitudes into logarithmically spaced frequency bands.
+    * Produces a smaller collection of frequency values suitable for
+    * displaying the audio spectrum in a visualizer.
+    * 
+    * The requested band count must be positive. Frequency data must have
+    * already been calculated, and the Nyquist frequency must exceed
+    * MIN_FREQUENCY.
+    * 
+    * Returns a new array containing one scaled magnitude per frequency
+    * band. Each value is clamped between 0.0 and 1.0. The stored frequency
+    * data is not modified.
+    *
+    * @param bandCount the positive number of frequency bands to produce
+    * @return an array containing one scaled magnitude for each frequency band
+    * @throws IllegalArgumentException if the requested band count is not positive
+    * @throws IllegalStateException if frequency data is unavailable or the
+    *         Nyquist frequency does not exceed the minimum band frequency
+    */
    public double[] getBands(int bandCount) {
 
-        if (bandCount <= 0) {
-            throw new IllegalArgumentException(
-                    "Band count must be positive.");
-        }
+           if (bandCount <= 0) {
+               throw new IllegalArgumentException(
+                       "Band count must be positive.");
+           }
 
-        double[] magnitudes = getFreq();
-        double[] bands = new double[bandCount];
+           double[] magnitudes = getFreq();
+           double[] bands = new double[bandCount];
 
-        double nyquist = getNyquistFrequency();
-        double binWidth = sampleRate / (double) samples.length;
-        
-        //BIG CHANGE TO FFT STARTS HERE: logarithmic scaling
-    
-        double minFrequency = binWidth; // this is new
+           double nyquist = getNyquistFrequency();
 
-        for (int band = 0; band < bandCount; band++) {
+           if (nyquist <= MIN_FREQUENCY) {
+               throw new IllegalStateException(
+                       "Nyquist frequency must exceed the minimum band frequency.");
+           }
 
-        double lowFrequency = minFrequency * // this is new
-        Math.pow(nyquist / minFrequency, band / (double) bandCount);
+           double binWidth = sampleRate / (double) samples.length;
 
-        double highFrequency = minFrequency * // and this is new!
-        Math.pow(nyquist / minFrequency, (band + 1) / (double) bandCount);
+           for (int band = 0; band < bandCount; band++) {
 
-            int startBin = (int) Math.ceil(lowFrequency / binWidth);
+               // Calculate logarithmically spaced frequency boundaries.
+               double lowFrequency = MIN_FREQUENCY
+                       * Math.pow(nyquist / MIN_FREQUENCY,
+                               band / (double) bandCount);
 
-            int endBin;
+               double highFrequency = MIN_FREQUENCY
+                       * Math.pow(nyquist / MIN_FREQUENCY,
+                               (band + 1) / (double) bandCount);
 
-            if (band == bandCount - 1) {
-                // Include the final bin at the Nyquist frequency:
-                endBin = magnitudes.length;
-            } else {
-                // Upper boundary is exclusive:
-                endBin = (int) Math.ceil(
-                        highFrequency / binWidth);
-            }
+               int startBin = (int) Math.ceil(lowFrequency / binWidth);
 
-            // Exclude DC (0 Hz) from the displayed bars:
-            startBin = Math.max(1, startBin);
-            endBin = Math.min(magnitudes.length, endBin);
-            
-            endBin = Math.max(endBin, startBin + 1); // new line to fix dead bars
+               int endBin;
 
-            double strongestMagnitude = 0.0;
+               if (band == bandCount - 1) {
+                   // Include the final bin at the Nyquist frequency.
+                   endBin = magnitudes.length;
+               } else {
+                   // The upper frequency boundary is exclusive.
+                   endBin = (int) Math.ceil(highFrequency / binWidth);
+               }
 
-            for (int bin = startBin; bin < endBin; bin++) {
-                strongestMagnitude = Math.max(
-                        strongestMagnitude, magnitudes[bin]);
-            }
-            
-            //method 1:
-            /*double gain = 1.0;
-            double adjustedMagnitude = Math.sqrt(strongestMagnitude * gain);
+               // Exclude DC and keep bin boundaries within the spectrum.
+               startBin = Math.max(1, startBin);
+               endBin = Math.min(magnitudes.length, endBin);
 
-            bands[band] = Math.max(0.0, Math.min(1.0, adjustedMagnitude));*/
-            
-            
-            // method 2: (best?)
-            double gain = 5.0;
-            double magnitude = strongestMagnitude * gain;
+               double strongestMagnitude = 0.0;
 
-            // Logarithmic scaling makes quieter frequencies more visible.
-            double scaledMagnitude = Math.log1p(magnitude * 20.0) / Math.log1p(20.0);
+               // Select the strongest frequency component in this band.
+               for (int bin = startBin; bin < endBin; bin++) {
+                   strongestMagnitude = Math.max(
+                           strongestMagnitude, magnitudes[bin]);
+               }
 
-            bands[band] = Math.max(0.0, Math.min(1.0, scaledMagnitude));
-            
-           /* //method 3:
-            double gain = 5.0;
-            bands[band] = Math.max(0.0, Math.min(1.0, strongestMagnitude * gain)); // new w/ gain multiplication*/
-            //bands[band] = Math.max(0.0, Math.min(1.0, strongestMagnitude));
-        }
+               double magnitude = strongestMagnitude * GAIN;
 
-        return bands;
-    }
-    
-   public void updateBands(int newBandCount)
-   {
-       bandCount = newBandCount;
-   }
+               // Logarithmic scaling makes quieter frequencies more visible.
+               double scaledMagnitude =
+                       Math.log1p(magnitude * MAGNITUDE_SCALE)
+                       / Math.log1p(MAGNITUDE_SCALE);
+
+               bands[band] = Math.max(
+                       0.0, Math.min(1.0, scaledMagnitude));
+           }
+
+           return bands;
+       }
    
+    /**
+    * Changes the number of frequency bands produced by subsequent frame updates.
+    * Adjusts the frequency resolution supplied to the visualizer.
+    * 
+    * The requested band count must be positive.
+    * 
+    * Updates the stored band count used by nextFrame(). Previously returned     
+    * frequency arrays remain unchanged.
+    *
+    * @param newBandCount the positive number of frequency bands to produce
+    * @throws IllegalArgumentException if the requested band count is not positive
+    */
+   public void updateBands(int newBandCount) {
+
+    if (newBandCount <= 0) {
+        throw new IllegalArgumentException(
+                "Band count must be positive.");
+    }
+
+    bandCount = newBandCount;
+}
+   
+    /**
+    * Produces frequency-band data for the player's current playback position.
+    * Provides the visualizer with an updated representation of the audio spectrum.
+    * 
+    * The player must have a valid audio file and a nonnegative playback position.
+    * 
+    * Loads an audio chunk, calculates its frequency components, and groups
+    * their magnitudes into the configured number of frequency bands.
+    * Returns a new array of scaled frequency magnitudes between 0.0 and 1.0.
+    *
+    * @return the scaled frequency magnitudes for the current playback position
+    */
     @Override
     public double[] nextFrame() {
         loadData();

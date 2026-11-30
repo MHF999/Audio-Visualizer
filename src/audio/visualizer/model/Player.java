@@ -6,7 +6,7 @@ import javax.sound.sampled.*;
 
 /**
  *
- * @author Landon
+ * @author Team 7
  */
 public class Player {
 

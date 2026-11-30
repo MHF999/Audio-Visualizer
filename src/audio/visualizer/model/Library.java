@@ -1,6 +1,6 @@
 package audio.visualizer.model;
 
-import audio.visualizer.Main;
+import audio.visualizer.GUI;
 import audio.visualizer.model.AudioFile;
 import java.util.ArrayList;
 import java.nio.file.Paths;
@@ -26,7 +26,7 @@ public class Library
 
         //      audioFiles.add(new AudioFile("C:\\Users\\Landon\\Downloads\\default2.wav"));
         try {
-            filepath = new File(Main.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getParentFile().getParentFile().getAbsolutePath();
+            filepath = new File(GUI.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getParentFile().getParentFile().getAbsolutePath();
             libraryPath = Paths.get(filepath + File.separator + "Library");
         } catch (Exception e) {
             System.out.println(e.getMessage());

@@ -22,7 +22,7 @@ import javax.sound.sampled.UnsupportedAudioFileException;
  *
  * Audio decoding currently supports signed 16-bit PCM audio.
  *
- * @author Landon
+ * @author Team 7
  */
 public class AudioFile
 {

@@ -22,7 +22,7 @@ import org.apache.commons.numbers.complex.Complex;
 
 /**
  *
- * @author Landon
+ * @author Team 7
  */
 public class FFT implements Visualizer.FrequencyDataSource
 {

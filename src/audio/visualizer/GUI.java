@@ -12,7 +12,7 @@ import java.text.ParseException;
 
 /**
  *
- * @author Steven
+ * @author Team 7
  */
 public class GUI extends JFrame {
 
@@ -112,7 +112,7 @@ public class GUI extends JFrame {
         });
 
         /*=== Compact Color Picker ===*/
-        // @author Carson
+        // @author Team 7
         // The standard chooser tabs (swatches, HSV, RGB...) are much wider than this side
         // panel, so half of them was cut off and could not be reached. Swap them for one
         // compact panel that fits: a colour palette, "Custom..." (the full colour dialog)
@@ -543,7 +543,7 @@ public class GUI extends JFrame {
 
 
     /* === Visualizer Color === */
-    // @author Carson
+    // @author Team 7
     // Uses a colour picked in the Type tab. It is remembered, so it carries over
     // when the visualizer style is changed.
     private void applyBarColor(Color color) {
@@ -826,7 +826,7 @@ public class GUI extends JFrame {
                 }
             }
         } catch (ClassNotFoundException | IllegalAccessException | InstantiationException | UnsupportedLookAndFeelException ex) {
-            Logger.getLogger(Main.class.getName()).log(Level.SEVERE, null, ex);
+            Logger.getLogger(GUI.class.getName()).log(Level.SEVERE, null, ex);
         }
 
         /* Create and display the form*/

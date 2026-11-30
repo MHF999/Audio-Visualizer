@@ -18,10 +18,7 @@ import org.apache.commons.numbers.complex.Complex;
 
  Each FFT operation uses a fixed-size sample chunk. Frequency-band magnitudes
  returned to the visualizer are scaled to values between 0.0 and 1.0.
-*/
 
-/**
- *
  * @author Team 7
  */
 public class FFT implements Visualizer.FrequencyDataSource

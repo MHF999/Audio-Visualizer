@@ -7,21 +7,18 @@ import org.apache.commons.math4.transform.FastFourierTransform;
 import org.apache.commons.numbers.complex.Complex;
 
 /**
- Analyzes audio samples and provides frequency-band magnitudes for Visualizer.
- 
- This class receives audio data from Player, repeatedly transforms successive portions
- of the audio signal into the frequency domain, and groups the resulting
- magnitudes into logarithmically spaced frequency bands.
-
- The class implements Visualizer.FrequencyDataSource so that visualizers
- can retrieve updated frequency data through the nextFrame() method.
-
- Each FFT operation uses a fixed-size sample chunk. Frequency-band magnitudes
- returned to the visualizer are scaled to values between 0.0 and 1.0.
-*/
-
-/**
+ * Analyzes audio samples and provides frequency-band magnitudes for Visualizer.
  *
+ * This class receives audio data from Player, repeatedly transforms successive portions
+ * of the audio signal into the frequency domain, and groups the resulting
+ * magnitudes into logarithmically spaced frequency bands.
+
+ * The class implements Visualizer.FrequencyDataSource so that visualizers
+ * can retrieve updated frequency data through the nextFrame() method.
+
+ * Each FFT operation uses a fixed-size sample chunk. Frequency-band magnitudes
+ * returned to the visualizer are scaled to values between 0.0 and 1.0.
+ * 
  * @author Team 7
  */
 public class FFT implements Visualizer.FrequencyDataSource

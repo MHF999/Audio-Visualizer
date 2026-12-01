@@ -28,6 +28,8 @@ public class Player {
     private Clip clip;
     private String playerState;
     private long microPosition;
+    /** Playback volume, 0.0 (silent) to 1.0 (full). Re-applied every time a new Clip is opened. */
+    private double volume = 1.0;
     
     /**
      * Creates a Player object, taking an AudioFile as input.
@@ -56,10 +58,39 @@ public class Player {
             inputStream = AudioSystem.getAudioInputStream(audioFile.getFile());
             clip = AudioSystem.getClip();
             clip.open(inputStream);
+            applyVolume();
             clip.setMicrosecondPosition(microPosition);
             clip.start();
 
             playerState = "playing";
+        }
+    }
+
+    /**
+     * Sets the playback volume. Takes effect immediately if audio is playing and
+     * is remembered for every later Clip, so pausing, resuming and skipping keep it.
+     * The visualizer is not affected because the FFT reads the audio data directly.
+     *
+     * @param volume 0.0 (silent) to 1.0 (full volume); values outside are clamped
+     */
+    public void setVolume(double volume) {
+        this.volume = Math.max(0.0, Math.min(1.0, volume));
+        applyVolume();
+    }
+
+    /**
+     * @return the current volume, 0.0 to 1.0
+     */
+    public double getVolume() {
+        return volume;
+    }
+
+    /** Converts the 0.0-1.0 volume to decibels and applies it to the open Clip, if any. */
+    private void applyVolume() {
+        if (clip != null && clip.isOpen() && clip.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
+            FloatControl gain = (FloatControl) clip.getControl(FloatControl.Type.MASTER_GAIN);
+            float dB = volume <= 0.0001 ? gain.getMinimum() : (float) (20.0 * Math.log10(volume));
+            gain.setValue(Math.max(gain.getMinimum(), Math.min(gain.getMaximum(), dB)));
         }
     }
 

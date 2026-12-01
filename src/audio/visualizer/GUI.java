@@ -11,22 +11,46 @@ import javax.sound.sampled.UnsupportedAudioFileException;
 import java.text.ParseException;
 
 /**
+ * Main window of the Audio Visualizer.
+ * <p>
+ * Manages the audio libraries, playback controls, and visualizer settings.
  *
  * @author Team 7
  */
 public class GUI extends JFrame {
-
+    /** Logs errors that occur in this class. */
     private static final Logger logger = Logger.getLogger(GUI.class.getName());
-    private final Timer progressTimer; // Syncs seek bar and current time label every 100 ms
-    private Player player; // null when no audio is loaded or after stop
+    
+    /** Syncs the seek bar and current time label every 100 ms. */
+    private final Timer progressTimer;
+    
+    /** Plays the loaded audio; null when one is loaded or after stop. */
+    private Player player; 
+    
+    /** Manages the audio files and tracks the current selection. */
     private Library library = new Library();
-    private DefaultListModel<File> customModel = new DefaultListModel<>(); // Backing model for playlistCustom
+    
+    /** Stores the files listed in the custom playlist. */
+    private DefaultListModel<File> customModel = new DefaultListModel<>(); 
+    
+    /** Current visualizer; null before one is created or after an import removes it. */
     private Visualizer visual;
+    
     private Color barColor; // colour picked in the Type tab; null = default green-to-red
+   
+    /** Stores the number of bands in the visualizer; initially 30. */
     private int bandCount = 30; // number of bars/bands in the visualizer
+      
+    /** Analyzes the loaded audio into frequency band or null if none. */
     private FFT fftData; // Frequency data for the loaded file; null if none
 
-    /* === GUI Constructor Start === */
+    /**
+     * Creates the main window of the audio visualizer.
+     * <p>
+     * Initializes the components, registers listeners for the playlists, sets
+     * up seek bar and visualizer settings, configures the playlist display,
+     * progress timer and color picker, and populates the custom library.
+     */
     public GUI() {
         initComponents();
 
@@ -163,7 +187,6 @@ public class GUI extends JFrame {
         refreshLibraryList();
     }
 
-    /*=== GUI Constructor END ===*/
     /**
      * This method is called from within the constructor to initialize the form.
      * WARNING: Do NOT modify this code. The content of this method is always
@@ -541,7 +564,6 @@ public class GUI extends JFrame {
         pack();
     }// </editor-fold>//GEN-END:initComponents
 
-
     /* === Visualizer Color === */
     // @author Team 7
     // Uses a colour picked in the Type tab. It is remembered, so it carries over
@@ -810,7 +832,13 @@ public class GUI extends JFrame {
     }//GEN-LAST:event_importFileButtonActionPerformed
 
     /**
-     * @param args the command line arguments
+     * Launches the Audio Visualizer application.
+     * <p>
+     * Applies the Nimbus look and feel if available; otherwise keeps Swing's
+     * default look and feel. Then it creates and displays an instance of
+     * {@code GUI}.
+     *
+     * @param args unused.
      */
     public static void main(String args[]) {
         /* Set the Nimbus look and feel */

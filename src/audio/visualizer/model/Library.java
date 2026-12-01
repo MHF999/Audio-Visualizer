@@ -9,8 +9,19 @@ import java.nio.file.Files;
 import java.io.File;
 import java.io.IOException;
 
+
 /**
- *
+ * Is composed of AudioFile objects and provides management functionality for the underlying .wav files.
+ * 
+ * Upon initialization, Library will read all .wav files from
+ * the directory at **\**\Library into an ArrayList.
+ * This directory is navigated to from the location of the 
+ * class containing main().
+ * 
+ * Includes methods that support AudioFile selection, importing,'
+ * renaming, and deletion.
+ * 
+ * 
  * @author Team 7
  */
 public class Library
@@ -19,12 +30,15 @@ public class Library
     private ArrayList<AudioFile> audioFiles;
     private AudioFile selectedAudioFile;
 
+    /**
+     * Creates a Library object and reads all .wav files present
+     * in **\**\Library into an ArrayList.
+     */
     public Library() {
         String filepath;
         AudioFile audioFile;
         audioFiles = new ArrayList<AudioFile>();
 
-        //      audioFiles.add(new AudioFile("C:\\Users\\Landon\\Downloads\\default2.wav"));
         try {
             filepath = new File(GUI.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getParentFile().getParentFile().getAbsolutePath();
             libraryPath = Paths.get(filepath + File.separator + "Library");
@@ -41,11 +55,20 @@ public class Library
         }
     }
 
+    /**
+     * Returns the absolute path to the **\**\Library directory.
+     * @return 
+     */
     public String getLibraryLocation() {
         return libraryPath.toAbsolutePath().toString();
     }
 
-    // Edited by Steven, method is now public and returns AudioFile 
+    /**
+     * Selects and returns an AudioFile in the Library from its String name.
+     * 
+     * @param name
+     * @return 
+     */
     public AudioFile select(String name) {
         for (AudioFile audioFile : audioFiles) {
             if (audioFile.getName().equals(name)) {
@@ -55,11 +78,25 @@ public class Library
         }
         return null; // handles errors if AudioFile cannot be found.
     }
-
+    
+    /**
+     * Returns the selected AudioFile object.
+     * 
+     * @return 
+     */
     public AudioFile getSelected() {
         return selectedAudioFile;
     }
 
+    /**
+     * Imports a .wav file into the Library from a String filepath by copying
+     * the file into the **\**\Library directory, creating a corresponding
+     * AudioFile object, and adding it to Library's AudioFile ArrayList.
+     * 
+     * Checks to ensure that there are no file overwrites due to identical filenames.
+     * 
+     * @param filepath 
+     */
     public void importWav(String filepath) {
         AudioFile sourceAudioFile = new AudioFile(filepath);
         String name = sourceAudioFile.getName();
@@ -84,6 +121,15 @@ public class Library
         }
     }
 
+    /**
+     * Renames an AudioFile (and the underlying .wav file) to match
+     * the String newName.
+     * 
+     * Checks to ensure that there are no file overwrites due to identical filenames.
+     * 
+     * @param oldAudioFile
+     * @param newName 
+     */
     public void rename(AudioFile oldAudioFile, String newName) {
         boolean inLibrary = false;
         boolean uniqueName = true;
@@ -111,6 +157,11 @@ public class Library
         }
     }
 
+    /**
+     * Deletes an AudioFile (and its underlying .wav file) from Library.
+     * 
+     * @param oldAudioFile 
+     */
     public void delete(AudioFile oldAudioFile) {
         if (audioFiles.remove(oldAudioFile)) {
             try {
@@ -121,12 +172,12 @@ public class Library
         }
     }
 
-    // This is kind of bad coding practice...
-    // I might need to rewrite rename() and delete()
-    // to take String inputs instead of AudioFile
-    // inputs. That way, this method could return an
-    // array of String variables instead of an
-    // ArrayList of AudioFile objects.
+    
+    /**
+     * Returns Library's ArrayList of AudioFile objects.
+     * 
+     * @return 
+     */
     public ArrayList<AudioFile> getAudioFiles() {
         return audioFiles;
     }

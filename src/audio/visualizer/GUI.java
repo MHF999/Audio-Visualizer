@@ -326,9 +326,6 @@ public class GUI extends JFrame {
             public int getSize() { return strings.length; }
             public String getElementAt(int i) { return strings[i]; }
         });
-        playlistDefault.setMaximumSize(new java.awt.Dimension(0, 0));
-        playlistDefault.setMinimumSize(new java.awt.Dimension(0, 0));
-        playlistDefault.setPreferredSize(new java.awt.Dimension(0, 0));
         scrollReference.setViewportView(playlistDefault);
         playlistDefault.getAccessibleContext().setAccessibleDescription("");
 
@@ -555,7 +552,7 @@ public class GUI extends JFrame {
         panelMedia_ControlsLayout.setHorizontalGroup(
             panelMedia_ControlsLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(panelMedia_ControlsLayout.createSequentialGroup()
-                .addContainerGap()
+                .addGap(16, 16, 16)
                 .addGroup(panelMedia_ControlsLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addGroup(panelMedia_ControlsLayout.createSequentialGroup()
                         .addGap(0, 0, Short.MAX_VALUE)
@@ -575,7 +572,7 @@ public class GUI extends JFrame {
                         .addComponent(seekBar, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                         .addComponent(labelMaxDuration)))
-                .addContainerGap())
+                .addGap(16, 16, 16))
         );
 
         panelMedia_ControlsLayout.linkSize(javax.swing.SwingConstants.HORIZONTAL, new java.awt.Component[] {pauseButton, playButton, stopButtonAction});

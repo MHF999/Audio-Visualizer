@@ -1,0 +1,14 @@
+    /** Quick demo: run this class directly to see the bars move. */
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> {
+            int bands = 32;
+            RadialBarVisualizer panel = new RadialBarVisualizer(new RandomFrequencyData(bands), bands);
+            JFrame frame = new JFrame("Audio Visualizer - Radial Demo");
+            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+            frame.add(panel);
+            frame.pack();
+            frame.setLocationRelativeTo(null);
+            frame.setVisible(true);
+            panel.start();
+        });
+    }

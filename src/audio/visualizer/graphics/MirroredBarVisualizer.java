@@ -69,19 +69,4 @@ public class MirroredBarVisualizer extends Visualizer {
         g2.setStroke(new BasicStroke(2f));
         g2.draw(new Line2D.Double(x, peakY, x + barWidth, peakY));
     }
-
-    /** Quick demo: run this class directly to see the bars move. */
-    public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> {
-            int bands = 32;
-            MirroredBarVisualizer panel = new MirroredBarVisualizer(new RandomFrequencyData(bands), bands);
-            JFrame frame = new JFrame("Audio Visualizer - Mirrored Demo");
-            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            frame.add(panel);
-            frame.pack();
-            frame.setLocationRelativeTo(null);
-            frame.setVisible(true);
-            panel.start();
-        });
-    }
 }

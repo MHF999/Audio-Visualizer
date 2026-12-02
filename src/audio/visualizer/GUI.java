@@ -321,7 +321,8 @@ public class GUI extends JFrame {
         playlistDefault.setBorder(javax.swing.BorderFactory.createBevelBorder(javax.swing.border.BevelBorder.LOWERED));
         playlistDefault.setFont(new java.awt.Font("SansSerif", 2, 16)); // NOI18N
         playlistDefault.setModel(new javax.swing.AbstractListModel<String>() {
-            String[] strings = { "default_1.wav", "default_2.wav", "default_3.wav", "default_4.wav", "default_5.wav" };
+            String[] strings = { "default_1.wav", "default_2.wav", "default_3.wav", "default_4.wav", "default_5.wav",
+                "default_6.wav", "default_7.wav", "default_8.wav", "default_9.wav", "default_10.wav" };
             public int getSize() { return strings.length; }
             public String getElementAt(int i) { return strings[i]; }
         });
@@ -388,7 +389,7 @@ public class GUI extends JFrame {
                 .addContainerGap()
                 .addComponent(labelCustom)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(scrollCustom)
+                .addComponent(scrollCustom, javax.swing.GroupLayout.DEFAULT_SIZE, 149, Short.MAX_VALUE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(panelTab_FilesLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(importFileButton, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
@@ -398,7 +399,7 @@ public class GUI extends JFrame {
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(labelReference, javax.swing.GroupLayout.PREFERRED_SIZE, 24, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(scrollReference, javax.swing.GroupLayout.PREFERRED_SIZE, 254, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addComponent(scrollReference, javax.swing.GroupLayout.PREFERRED_SIZE, 262, javax.swing.GroupLayout.PREFERRED_SIZE))
         );
 
         TabbedPane.addTab("Library", panelTab_Files);
